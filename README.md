@@ -28,6 +28,7 @@ Permite escribir una carta al Polo Norte, recibir al instante una respuesta cál
 | Framework | [Next.js 15](https://nextjs.org/) (App Router, `output: "standalone"`) |
 | Lenguaje | [TypeScript](https://www.typescriptlang.org/) (`strict: true`) |
 | UI y estilos | React 19 + [Tailwind CSS v4](https://tailwindcss.com/) (`@tailwindcss/postcss`) |
+| Herramienta de desarrollo | Google Antigravity |
 | Linter | ESLint 9 (`eslint-config-next`) |
 | Contenedor | Docker multi-etapa (`node:22-alpine`, usuario `nextjs`, `0.0.0.0:8080`) |
 | Hosting / CI-CD | Google Cloud Run + Cloud Build + Artifact Registry |
