@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+:root {
+  --bg-crema: #fbf7ef;
+  --surface-papel: #fffdf8;
+  --ink-principal: #1f2421;
+  --rojo-navidad: #991b1b;
+  --verde-pino: #14532d;
+}
+
+body {
+  background-color: var(--bg-crema);
+  color: var(--ink-principal);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+}
+
+.font-editorial {
+  font-family: Georgia, Cambria, "Times New Roman", Times, serif;
+}
+
+.borde-postal {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #991b1b 0px,
+    #991b1b 12px,
+    #fffdf8 12px,
+    #fffdf8 20px,
+    #14532d 20px,
+    #14532d 32px,
+    #fffdf8 32px,
+    #fffdf8 40px
+  );
+}
