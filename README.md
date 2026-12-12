@@ -4,7 +4,7 @@ Aplicación web navideña construida con **Next.js (App Router)**, **TypeScript*
 
 Permite escribir una carta al Polo Norte, recibir al instante una respuesta cálida de Santa Claus en formato de postal navideña y explorar el buzón con las cartas recientes.
 
-🌐 **Demo en vivo (Vercel, principal):** _pendiente: completar con la URL `https://<tu-proyecto>.vercel.app` tras el primer deploy_
+🌐 **Demo en vivo (Vercel, principal):** https://correspondencia-santa.vercel.app
 
 ☁️ **Deploy alternativo (Google Cloud Run):** https://correspondencia-santa-829378481170.us-central1.run.app/ _(puede estar caído por falta de créditos de GCP)_
 
