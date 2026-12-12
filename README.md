@@ -1,10 +1,12 @@
 # 🎄 La Correspondencia de Santa
 
-Aplicación web navideña construida con **Next.js (App Router)**, **TypeScript** y **Tailwind CSS**, lista para ejecutarse en contenedor y desplegarse en **Google Cloud Run**.
+Aplicación web navideña construida con **Next.js (App Router)**, **TypeScript** y **Tailwind CSS**, lista para desplegarse en **Vercel** (deploy principal) o en contenedor sobre **Google Cloud Run** (deploy alternativo).
 
 Permite escribir una carta al Polo Norte, recibir al instante una respuesta cálida de Santa Claus en formato de postal navideña y explorar el buzón con las cartas recientes.
 
-🌐 **Demo en vivo (Google Cloud Run):** https://correspondencia-santa-829378481170.us-central1.run.app/
+🌐 **Demo en vivo (Vercel, principal):** _pendiente: completar con la URL `https://<tu-proyecto>.vercel.app` tras el primer deploy_
+
+☁️ **Deploy alternativo (Google Cloud Run):** https://correspondencia-santa-829378481170.us-central1.run.app/ _(puede estar caído por falta de créditos de GCP)_
 
 ---
 
@@ -31,7 +33,8 @@ Permite escribir una carta al Polo Norte, recibir al instante una respuesta cál
 | Herramienta de desarrollo | Google Antigravity |
 | Linter | ESLint 9 (`eslint-config-next`) |
 | Contenedor | Docker multi-etapa (`node:22-alpine`, usuario `nextjs`, `0.0.0.0:8080`) |
-| Hosting / CI-CD | Google Cloud Run + Cloud Build + Artifact Registry |
+| Hosting principal | Vercel (`vercel.json`) |
+| Hosting alternativo / CI-CD | Google Cloud Run + Cloud Build + Artifact Registry |
 
 ---
 
@@ -59,6 +62,7 @@ correspondencia-santa/
 ├── .gcloudignore
 ├── .gitignore
 ├── Dockerfile
+├── vercel.json
 ├── README.md
 ├── SPEC.md
 ├── next.config.ts
@@ -123,7 +127,27 @@ docker run --rm -p 8080:8080 correspondencia-santa
 
 ---
 
-## 🚀 Cómo desplegar en producción (Google Cloud Run)
+## 🚀 Deploy principal (Vercel)
+
+Vercel detecta Next.js automáticamente; `vercel.json` fija el framework y los comandos de build.
+
+### Opción A: desde el dashboard (recomendada, con deploy continuo)
+1. Entra a [vercel.com/new](https://vercel.com/new) e inicia sesión con GitHub.
+2. Importa el repositorio `FabianNorbertoEscobar/correspondencia-santa`.
+3. Deja los valores por defecto y pulsa **Deploy**. Cada push a `main` se redespliega solo.
+
+### Opción B: con la CLI
+```bash
+npm i -g vercel
+vercel login
+vercel --prod
+```
+
+> **Limitación:** en Vercel (serverless) la memoria no se comparte entre instancias, por lo que las "cartas recientes" (`src/lib/store.ts`) pueden reiniciarse o variar entre invocaciones. Para persistencia real, ver Pendientes.
+
+---
+
+## 🚀 Deploy alternativo (Google Cloud Run)
 
 ### Requisitos previos
 - [Google Cloud CLI (`gcloud`)](https://cloud.google.com/sdk/docs/install) instalada
