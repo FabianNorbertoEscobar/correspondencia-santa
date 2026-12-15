@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   generarRespuesta,
+} from "@/lib/santa";
+import {
   MAX_CAMPO_CORTO_LENGTH,
   MAX_CARTA_LENGTH,
-} from "@/lib/santa";
+} from "@/lib/santa-constants";
 import { guardarCarta, obtenerCartasRecientes } from "@/lib/store";
 
 export const dynamic = "force-dynamic";

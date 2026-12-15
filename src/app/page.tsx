@@ -2,7 +2,10 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { Footer } from "@/components/Footer";
-import { MAX_CAMPO_CORTO_LENGTH, MAX_CARTA_LENGTH } from "@/lib/santa";
+import {
+  MAX_CAMPO_CORTO_LENGTH,
+  MAX_CARTA_LENGTH,
+} from "@/lib/santa-constants";
 import type { CartaGuardada } from "@/lib/store";
 
 type TabActiva = "postal" | "recientes";

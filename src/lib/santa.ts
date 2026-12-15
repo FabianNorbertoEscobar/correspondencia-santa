@@ -1,13 +1,12 @@
+import { getVercelOidcToken } from "@vercel/oidc";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
+import { ExternalAccountClient } from "google-auth-library";
 
 export interface DatosCarta {
   nombre: string;
   ciudad: string;
   carta: string;
 }
-export const MAX_CARTA_LENGTH = 500;
-export const MAX_CAMPO_CORTO_LENGTH = 80;
-
 type PlantillaRespuesta = (datos: DatosCarta) => string;
 
 const PLANTILLAS_SANTA: readonly PlantillaRespuesta[] = [
@@ -71,6 +70,37 @@ function generarRespuestaPredisenada({ nombre, ciudad, carta }: DatosCarta): str
   return PLANTILLAS_SANTA[indice]({ nombre, ciudad, carta });
 }
 
+function obtenerOpcionesAutenticacion(project: string) {
+  if (process.env.VERCEL !== "1") {
+    return undefined;
+  }
+
+  const projectNumber = process.env.GCP_PROJECT_NUMBER;
+  const serviceAccountEmail = process.env.GCP_SERVICE_ACCOUNT_EMAIL;
+  const poolId = process.env.GCP_WORKLOAD_IDENTITY_POOL_ID;
+  const providerId = process.env.GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID;
+  if (!projectNumber || !serviceAccountEmail || !poolId || !providerId) {
+    throw new Error("Falta la configuración OIDC de Vercel para Google Cloud.");
+  }
+
+  const audience = `//iam.googleapis.com/projects/${projectNumber}/locations/global/workloadIdentityPools/${poolId}/providers/${providerId}`;
+  const authClient = ExternalAccountClient.fromJSON({
+    type: "external_account",
+    audience,
+    subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
+    token_url: "https://sts.googleapis.com/v1/token",
+    service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${serviceAccountEmail}:generateAccessToken`,
+    subject_token_supplier: {
+      getSubjectToken: () => getVercelOidcToken(),
+    },
+  });
+  if (!authClient) {
+    throw new Error("No se pudo crear el cliente de autenticación OIDC de Vercel.");
+  }
+
+  return { authClient, projectId: project };
+}
+
 export async function generarRespuesta(datos: DatosCarta): Promise<string> {
   const project = process.env.GOOGLE_CLOUD_PROJECT;
   const location = process.env.GOOGLE_CLOUD_LOCATION;
@@ -86,6 +116,7 @@ export async function generarRespuesta(datos: DatosCarta): Promise<string> {
       vertexai: true,
       project,
       location,
+      googleAuthOptions: obtenerOpcionesAutenticacion(project),
       httpOptions: { timeout: 15000 },
     });
     const response = await ai.models.generateContent({

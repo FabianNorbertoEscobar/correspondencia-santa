@@ -111,6 +111,8 @@ correspondencia-santa/
 
 Para usar Gemini localmente, ejecuta `gcloud auth application-default login` y configura `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION=global` y `GEMINI_MODEL=gemini-3.8-flash`. Sin estas variables se utilizan las plantillas.
 
+En Vercel, la aplicación usa federación OIDC con Google Cloud: no se guarda una clave privada. Las variables `GCP_PROJECT_NUMBER`, `GCP_SERVICE_ACCOUNT_EMAIL`, `GCP_WORKLOAD_IDENTITY_POOL_ID` y `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID` se configuran como variables privadas del proyecto.
+
 ### Comandos de verificación y build local
 
 ```bash
