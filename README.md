@@ -55,7 +55,7 @@ correspondencia-santa/
 │   ├── components/
 │   │   └── Footer.tsx           # Pie de página con autor y redes
 │   └── lib/
-│       ├── santa.ts             # generarRespuesta({ nombre, ciudad, carta }) sin IA
+│       ├── santa.ts             # Respuestas con Gemini y plantillas de respaldo
 │       └── store.ts             # Almacén en memoria del servidor (máx. 50 cartas)
 ├── .dockerignore
 ├── .eslintrc.json
@@ -80,14 +80,14 @@ correspondencia-santa/
 | `GET` | `/api/carta` | Devuelve las cartas recientes almacenadas en memoria (`{ cartas }`). |
 | `POST` | `/api/carta` | Valida `{ nombre, ciudad, carta }`, genera la respuesta de Santa, la guarda en memoria y devuelve `201 Created` con `{ carta }`. |
 
-> **Nota de arquitectura:** `generarRespuesta({ nombre, ciudad, carta })` en `src/lib/santa.ts` utiliza plantillas festivas en español (sin IA por el momento) y está aislada para poder sustituirse fácilmente por una llamada a un modelo generativo.
+> **Nota de arquitectura:** `generarRespuesta({ nombre, ciudad, carta })` usa Gemini con Vertex AI cuando está configurado; si falla o falta configuración, utiliza las plantillas festivas existentes.
 
 ---
 
 ## 💻 Cómo levantar en local
 
 ### Requisitos previos
-- **Node.js 20+** (probado con Node `v25.8.1`)
+- **Node.js 22+** (probado con Node `v25.8.1`)
 - **npm**
 
 ### Pasos
@@ -109,14 +109,19 @@ correspondencia-santa/
    ```
    Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
 
+Para usar Gemini localmente, ejecuta `gcloud auth application-default login` y configura `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION=global` y `GEMINI_MODEL=gemini-3.8-flash`. Sin estas variables se utilizan las plantillas.
+
 ### Comandos de verificación y build local
 
 ```bash
 npx tsc --noEmit   # Verificación de tipos TypeScript
 npm run lint       # Análisis estático con ESLint
+npm test           # Pruebas de Gemini y de las plantillas
 npm run build      # Compilación de producción (genera .next/standalone)
 npm run start      # Sirve el build de producción en http://localhost:3000
 ```
+
+Las pruebas requieren Node.js 22.6 o superior y usan las opciones experimentales de Node para simular el SDK.
 
 Si quieres probar localmente la imagen Docker exactamente como corre en Cloud Run:
 
@@ -163,7 +168,7 @@ vercel --prod
 
 2. Habilita las APIs necesarias:
    ```bash
-   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com aiplatform.googleapis.com
    ```
 
 3. Despliega desde la raíz del proyecto (usando `Dockerfile` y `.gcloudignore`):
@@ -171,16 +176,17 @@ vercel --prod
    gcloud run deploy correspondencia-santa \
      --source . \
      --region us-central1 \
-     --allow-unauthenticated
+     --allow-unauthenticated \
+     --set-env-vars 'GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>,GOOGLE_CLOUD_LOCATION=global,GEMINI_MODEL=gemini-3.8-flash'
    ```
 
 El contenedor escucha en `0.0.0.0:8080` mediante el servidor `standalone` de Next.js.
+La cuenta de servicio de Cloud Run necesita el rol `roles/aiplatform.user`. Las llamadas a Gemini pueden generar cargos; las alertas de presupuesto no los limitan automáticamente.
 
 ---
 
 ## 🗺️ Pendientes / Próximas mejoras
 
-- Conectar `src/lib/santa.ts` a un modelo de IA (por ejemplo, Gemini) para respuestas dinámicas.
 - Reemplazar el almacenamiento en memoria (`src/lib/store.ts`) por una base de datos persistente (Firestore, PostgreSQL/Cloud SQL o Supabase).
 - Agregar pruebas unitarias y de integración para la API.
 

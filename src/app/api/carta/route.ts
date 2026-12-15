@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const respuesta = generarRespuesta({ nombre, ciudad, carta });
+  const respuesta = await generarRespuesta({ nombre, ciudad, carta });
   const guardada = guardarCarta({ nombre, ciudad, carta, respuesta });
 
   return NextResponse.json({ carta: guardada }, { status: 201 });

@@ -4,7 +4,7 @@
 
 **La Correspondencia de Santa** es una aplicación web interactiva con temática navideña en la que las personas pueden escribir una carta dirigida al Polo Norte, enviarla y recibir al instante una respuesta personalizada de Santa Claus en formato de postal, además de consultar un buzón con las cartas enviadas recientemente.
 
-La aplicación está diseñada como una base limpia y lista para producción en **Google Cloud Run**, con la lógica de generación de respuestas desacoplada para poder conectarse a un modelo de IA en una etapa posterior.
+La aplicación puede generar respuestas con Gemini en **Google Cloud Run**, usando autenticación de la cuenta de servicio y plantillas locales como respaldo.
 
 ---
 
@@ -12,6 +12,7 @@ La aplicación está diseñada como una base limpia y lista para producción en 
 
 - **Framework:** Next.js 15 (`App Router`, `output: "standalone"`)
 - **Lenguaje:** TypeScript (`strict: true`)
+- **IA:** Google Gen AI SDK (`@google/genai`) con Vertex AI y credenciales ADC, sin API keys.
 - **UI y estilos:** React 19 + Tailwind CSS v4 (`@tailwindcss/postcss`)
 - **Calidad de código:** ESLint 9 (`eslint-config-next`)
 - **Contenedorización y despliegue:** Docker multi-etapa (`node:22-alpine`, puerto `8080`, host `0.0.0.0`) para Google Cloud Run
@@ -84,7 +85,9 @@ correspondencia-santa/
 
 ## 5. Cómo correr en local
 
-Requisitos previos: **Node.js 20+** (probado en `v25.8.1`) y **npm**.
+Requisitos previos: **Node.js 22+** (probado en `v25.8.1`) y **npm**.
+
+Para probar Gemini localmente, ejecutar `gcloud auth application-default login` y configurar `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` y `GEMINI_MODEL` como en el despliegue. Sin configuración de IA se usan las plantillas.
 
 1. Instalar dependencias:
    ```bash
@@ -114,10 +117,10 @@ Requisitos previos: **Node.js 20+** (probado en `v25.8.1`) y **npm**.
 
 ## 6. Cómo desplegar en Cloud Run
 
-1. Verificar proyecto activo y APIs habilitadas (`run.googleapis.com`, `cloudbuild.googleapis.com`, `artifactregistry.googleapis.com`):
+1. Verificar proyecto activo y APIs habilitadas (`run.googleapis.com`, `cloudbuild.googleapis.com`, `artifactregistry.googleapis.com`, `aiplatform.googleapis.com`):
    ```bash
    gcloud config set project <TU_PROJECT_ID>
-   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com aiplatform.googleapis.com
    ```
 
 2. Construir y desplegar desde la raíz del proyecto usando el `Dockerfile` y `.gcloudignore`:
@@ -125,15 +128,17 @@ Requisitos previos: **Node.js 20+** (probado en `v25.8.1`) y **npm**.
    gcloud run deploy correspondencia-santa \
      --source . \
      --region us-central1 \
-     --allow-unauthenticated
+     --allow-unauthenticated \
+     --set-env-vars GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>,GOOGLE_CLOUD_LOCATION=global,GEMINI_MODEL=gemini-3.8-flash
    ```
    Cloud Run inyecta `PORT=8080` y el contenedor expone el servidor `standalone` de Next.js escuchando en `0.0.0.0:8080` bajo un usuario sin privilegios (`nextjs`).
+   La cuenta de servicio de Cloud Run necesita `roles/aiplatform.user`. Cada llamada a Gemini puede generar cargos; las alertas de presupuesto no detienen el gasto.
 
 ---
 
 ## 7. Decisiones tomadas
 
-- **Respuestas prediseñadas sin IA por ahora:** `generarRespuesta({ nombre, ciudad, carta })` en `src/lib/santa.ts` elige entre 4 plantillas cálidas en español (con mención a los elfos, Rodolfo y el trineo, más un guiño opcional al inicio de la carta). Se encapsuló en una única función para que reemplazarla por una llamada a un LLM no requiera cambiar la interfaz ni los contratos de la API.
+- **Respuestas con respaldo:** `generarRespuesta({ nombre, ciudad, carta })` solicita una respuesta festiva de hasta tres párrafos, en el idioma de la carta, a Gemini. Si falta configuración, la llamada falla o no devuelve texto, registra el problema y usa una de las cuatro plantillas existentes. La API espera la respuesta sin modificar su formato público.
 - **Cartas guardadas en memoria del servidor:** `src/lib/store.ts` mantiene un arreglo acotado a las últimas 50 cartas usando `globalThis` (para preservar datos entre recargas HMR en desarrollo). Esto evita configurar una base de datos en esta primera versión y permite validar el flujo completo de punta a punta de forma inmediata.
 - **Salida `standalone` de Next.js:** `next.config.ts` usa `output: "standalone"` para producir una imagen Docker ligera y de arranque rápido en Cloud Run sin copiar todo `node_modules`.
 - **Tipografías del sistema:** Se utilizaron pilas tipográficas nativas (`Georgia` para detalles editoriales de la postal y `system-ui` para la interfaz) en lugar de descargar fuentes externas en tiempo de compilación, asegurando builds reproducibles incluso sin acceso a internet.
@@ -143,7 +148,6 @@ Requisitos previos: **Node.js 20+** (probado en `v25.8.1`) y **npm**.
 
 ## 8. Pendientes
 
-- **Conectar un modelo de IA para que Santa responda:** Reemplazar la implementación actual de `generarRespuesta` en `src/lib/santa.ts` (convirtiéndola en `async` y ajustando `await` en `src/app/api/carta/route.ts`) por una integración con Gemini (por ejemplo vía Google Gen AI SDK o Vertex AI), añadiendo manejo de variables de entorno seguras, timeouts y respaldo ante errores.
 - **Guardar las cartas de forma permanente:** Sustituir el almacenamiento en memoria de `src/lib/store.ts` por una base de datos persistente (como Cloud Firestore, Cloud SQL/PostgreSQL o Supabase) para que las cartas recientes sobrevivan a reinicios de contenedores y al escalado horizontal de Cloud Run.
 - **Moderación y control de abuso:** Incorporar filtrado de contenido inapropiado y rate limiting en `POST /api/carta` antes de abrir el buzón público a gran escala.
 - **Pruebas automatizadas:** Añadir pruebas unitarias para `generarRespuesta` y pruebas de integración para `GET`/`POST /api/carta`.
