@@ -37,8 +37,8 @@ La aplicación puede generar respuestas con Gemini en **Google Cloud Run**, usan
 
 ### Cartas recientes
 - Pestaña **"Cartas recientes"** en el panel derecho, con contador dinámico de cartas recibidas.
-- Al cargar la página consulta `GET /api/carta` (`dynamic = "force-dynamic"`) y se actualiza inmediatamente tras cada nuevo envío.
-- Muestra las últimas cartas almacenadas en memoria (ordenadas de más reciente a más antigua) con nombre, ciudad, fecha, texto enviado y un botón **"Ver postal completa"** que abre la respuesta correspondiente en la pestaña **"Postal de Santa"**.
+- Al cargar la página consulta `GET /api/cartas` (`dynamic = "force-dynamic"`) y se actualiza inmediatamente tras cada nuevo envío.
+- Muestra las últimas 20 respuestas de Firestore, ordenadas por fecha descendente, con nombre, ciudad, fecha y un botón **"Ver postal completa"**.
 
 ### Footer
 - Componente dedicado en [src/components/Footer.tsx](src/components/Footer.tsx), integrado al pie de la interfaz principal en [src/app/page.tsx](src/app/page.tsx).
@@ -58,16 +58,19 @@ correspondencia-santa/
 ├── src/
 │   ├── app/
 │   │   ├── api/
-│   │   │   └── carta/
-│   │   │       └── route.ts     # Endpoints GET y POST /api/carta con validaciones
+│   │   │   ├── carta/
+│   │   │   │   └── route.ts     # POST /api/carta con validaciones y guardado
+│   │   │   └── cartas/
+│   │   │       └── route.ts     # GET /api/cartas, historial reciente
 │   │   ├── globals.css          # Tailwind CSS v4, paleta navideña y clase .borde-postal
 │   │   ├── layout.tsx           # Layout raíz (lang="es") y metadatos
 │   │   └── page.tsx             # Interfaz principal en dos paneles (formulario + buzón)
 │   ├── components/
 │   │   └── Footer.tsx           # Pie de página con enlaces a GitHub y LinkedIn
 │   └── lib/
-│       ├── santa.ts             # generarRespuesta({ nombre, ciudad, carta }) y límites
-│       └── store.ts             # Almacén en memoria del servidor (máximo 50 cartas)
+│       ├── carta-types.ts       # Tipos de carta compartidos con la interfaz
+│       ├── santa.ts             # Gemini, prompt de Santa, respaldo y límites
+│       └── store.ts             # Acceso servidor a Cloud Firestore
 ├── .dockerignore                # Excluye node_modules, .next, .git, .env*, etc.
 ├── .eslintrc.json               # Reglas next/core-web-vitals y next/typescript
 ├── .gcloudignore                # Excluye node_modules, .next, .git, .env*, etc.
@@ -117,10 +120,10 @@ Para probar Gemini localmente, ejecutar `gcloud auth application-default login` 
 
 ## 6. Cómo desplegar en Cloud Run
 
-1. Verificar proyecto activo y APIs habilitadas (`run.googleapis.com`, `cloudbuild.googleapis.com`, `artifactregistry.googleapis.com`, `aiplatform.googleapis.com`):
+1. Verificar proyecto activo y APIs habilitadas (`run.googleapis.com`, `cloudbuild.googleapis.com`, `artifactregistry.googleapis.com`, `aiplatform.googleapis.com`, `firestore.googleapis.com`):
    ```bash
    gcloud config set project <TU_PROJECT_ID>
-   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com aiplatform.googleapis.com
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com aiplatform.googleapis.com firestore.googleapis.com
    ```
 
 2. Construir y desplegar desde la raíz del proyecto usando el `Dockerfile` y `.gcloudignore`:
@@ -132,14 +135,15 @@ Para probar Gemini localmente, ejecutar `gcloud auth application-default login` 
      --set-env-vars GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>,GOOGLE_CLOUD_LOCATION=global,GEMINI_MODEL=gemini-3.8-flash
    ```
    Cloud Run inyecta `PORT=8080` y el contenedor expone el servidor `standalone` de Next.js escuchando en `0.0.0.0:8080` bajo un usuario sin privilegios (`nextjs`).
-   La cuenta de servicio de Cloud Run necesita `roles/aiplatform.user`. Cada llamada a Gemini puede generar cargos; las alertas de presupuesto no detienen el gasto.
+   La cuenta de servicio de Cloud Run necesita `roles/aiplatform.user` y `roles/datastore.user`. La base Firestore `(default)` debe estar creada en modo Native y en `us-central1`. Cada llamada a Gemini y operación de Firestore puede generar cargos; las alertas de presupuesto no detienen el gasto.
 
 ---
 
 ## 7. Decisiones tomadas
 
 - **Respuestas con respaldo:** `generarRespuesta({ nombre, ciudad, carta })` solicita una respuesta festiva de hasta tres párrafos, en el idioma de la carta, a Gemini. Si falta configuración, la llamada falla o no devuelve texto, registra el problema y usa una de las cuatro plantillas existentes. La API espera la respuesta sin modificar su formato público.
-- **Cartas guardadas en memoria del servidor:** `src/lib/store.ts` mantiene un arreglo acotado a las últimas 50 cartas usando `globalThis` (para preservar datos entre recargas HMR en desarrollo). Esto evita configurar una base de datos en esta primera versión y permite validar el flujo completo de punta a punta de forma inmediata.
+- **Cartas persistidas en Firestore:** `src/lib/store.ts` usa ADC en Cloud Run/local y federación OIDC en Vercel. Cada documento de `cartas` guarda nombre, ciudad, texto, respuesta y `createdAt` asignado por Firestore. `GET /api/cartas` devuelve como máximo 20 documentos y omite el texto original; si falla la escritura, se registra el error y aun así se muestra la respuesta de Santa con un aviso.
+- **Prompt de Santa:** `SANTA_SYSTEM_PROMPT` en `src/lib/santa.ts` define la personalidad y el límite de tres párrafos.
 - **Salida `standalone` de Next.js:** `next.config.ts` usa `output: "standalone"` para producir una imagen Docker ligera y de arranque rápido en Cloud Run sin copiar todo `node_modules`.
 - **Tipografías del sistema:** Se utilizaron pilas tipográficas nativas (`Georgia` para detalles editoriales de la postal y `system-ui` para la interfaz) en lugar de descargar fuentes externas en tiempo de compilación, asegurando builds reproducibles incluso sin acceso a internet.
 - **Espera visual breve en el envío:** El cliente combina la petición `POST /api/carta` con un mínimo de `650 ms` para que el estado de carga `"Los elfos están entregando tu carta..."` sea perceptible en lugar de parpadear en respuestas locales instantáneas.
@@ -148,6 +152,5 @@ Para probar Gemini localmente, ejecutar `gcloud auth application-default login` 
 
 ## 8. Pendientes
 
-- **Guardar las cartas de forma permanente:** Sustituir el almacenamiento en memoria de `src/lib/store.ts` por una base de datos persistente (como Cloud Firestore, Cloud SQL/PostgreSQL o Supabase) para que las cartas recientes sobrevivan a reinicios de contenedores y al escalado horizontal de Cloud Run.
 - **Moderación y control de abuso:** Incorporar filtrado de contenido inapropiado y rate limiting en `POST /api/carta` antes de abrir el buzón público a gran escala.
-- **Pruebas automatizadas:** Añadir pruebas unitarias para `generarRespuesta` y pruebas de integración para `GET`/`POST /api/carta`.
+- **Pruebas de integración:** Añadir pruebas de integración con un emulador de Firestore para `GET /api/cartas` y `POST /api/carta`.

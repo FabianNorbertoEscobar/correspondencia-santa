@@ -6,7 +6,7 @@ import {
   MAX_CAMPO_CORTO_LENGTH,
   MAX_CARTA_LENGTH,
 } from "@/lib/santa-constants";
-import type { CartaGuardada } from "@/lib/store";
+import type { CartaGuardada, CartaReciente } from "@/lib/carta-types";
 
 type TabActiva = "postal" | "recientes";
 
@@ -14,6 +14,8 @@ interface SugerenciaRapida {
   etiqueta: string;
   texto: string;
 }
+
+type CartaPostal = Omit<CartaGuardada, "carta"> & { carta?: string };
 
 const SUGERENCIAS_RAPIDAS: readonly SugerenciaRapida[] = [
   {
@@ -61,18 +63,19 @@ export default function HomePage() {
   const [cargandoRecientes, setCargandoRecientes] = useState(true);
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
   const [errorRecientes, setErrorRecientes] = useState<string | null>(null);
+  const [avisoPersistencia, setAvisoPersistencia] = useState<string | null>(null);
 
-  const [postalActual, setPostalActual] = useState<CartaGuardada | null>(null);
-  const [cartasRecientes, setCartasRecientes] = useState<CartaGuardada[]>([]);
+  const [postalActual, setPostalActual] = useState<CartaPostal | null>(null);
+  const [cartasRecientes, setCartasRecientes] = useState<CartaReciente[]>([]);
 
   async function cargarCartasRecientes() {
     setErrorRecientes(null);
     try {
-      const res = await fetch("/api/carta", { cache: "no-store" });
+      const res = await fetch("/api/cartas", { cache: "no-store" });
       if (!res.ok) {
         throw new Error("No se pudieron cargar las cartas recientes.");
       }
-      const data = (await res.json()) as { cartas?: CartaGuardada[] };
+      const data = (await res.json()) as { cartas?: CartaReciente[] };
       setCartasRecientes(Array.isArray(data.cartas) ? data.cartas : []);
     } catch {
       setErrorRecientes(
@@ -95,6 +98,7 @@ export default function HomePage() {
   async function manejarEnvio(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorFormulario(null);
+    setAvisoPersistencia(null);
 
     const nombreLimpio = nombre.trim();
     const ciudadLimpia = ciudad.trim();
@@ -134,6 +138,7 @@ export default function HomePage() {
 
       const data = (await res.json()) as {
         carta?: CartaGuardada;
+        persistida?: boolean;
         error?: string;
       };
 
@@ -145,9 +150,20 @@ export default function HomePage() {
       }
 
       const nuevaCarta = data.carta;
+      if (data.persistida === false) {
+        setAvisoPersistencia(
+          "Santa respondió, pero no se pudo guardar la carta en el buzón permanente."
+        );
+      }
       setPostalActual(nuevaCarta);
       setCartasRecientes((previas) => [
-        nuevaCarta,
+        {
+          id: nuevaCarta.id,
+          nombre: nuevaCarta.nombre,
+          ciudad: nuevaCarta.ciudad,
+          respuesta: nuevaCarta.respuesta,
+          createdAt: nuevaCarta.creadaEn,
+        },
         ...previas.filter((item) => item.id !== nuevaCarta.id),
       ]);
       setCarta("");
@@ -487,14 +503,25 @@ export default function HomePage() {
                         {postalActual.respuesta}
                       </div>
 
-                      <div className="mt-6 rounded-lg border border-amber-900/15 bg-white/80 p-3.5 text-xs text-stone-700">
+                      {avisoPersistencia && (
+                        <p
+                          role="status"
+                          className="mt-4 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950"
+                        >
+                          {avisoPersistencia}
+                        </p>
+                      )}
+
+                      {postalActual.carta && (
+                        <div className="mt-6 rounded-lg border border-amber-900/15 bg-white/80 p-3.5 text-xs text-stone-700">
                         <p className="font-semibold uppercase tracking-wide text-stone-600">
                           Tu mensaje enviado:
                         </p>
                         <p className="mt-1 italic leading-relaxed text-stone-800">
                           &ldquo;{postalActual.carta}&rdquo;
                         </p>
-                      </div>
+                        </div>
+                      )}
                     </article>
                   ) : (
                     <div className="flex min-h-[340px] flex-col items-center justify-center rounded-xl border border-dashed border-amber-900/25 bg-amber-50/40 px-6 py-12 text-center">
@@ -571,11 +598,12 @@ export default function HomePage() {
                               </span>
                             </p>
                             <span className="text-xs font-medium text-stone-500">
-                              {formatearFecha(item.creadaEn)}
+                              {formatearFecha(item.createdAt ?? "")}
                             </span>
                           </div>
                           <p className="mt-2 text-sm leading-relaxed text-stone-800">
-                            &ldquo;{item.carta}&rdquo;
+                            {item.respuesta.slice(0, 180)}
+                            {item.respuesta.length > 180 ? "…" : ""}
                           </p>
                           <div className="mt-3 flex items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
                             <span className="text-xs font-semibold text-emerald-900">
@@ -584,7 +612,14 @@ export default function HomePage() {
                             <button
                               type="button"
                               onClick={() => {
-                                setPostalActual(item);
+                                setPostalActual({
+                                  id: item.id,
+                                  nombre: item.nombre,
+                                  ciudad: item.ciudad,
+                                  respuesta: item.respuesta,
+                                  creadaEn: item.createdAt ?? "",
+                                });
+                                setAvisoPersistencia(null);
                                 setTabActiva("postal");
                               }}
                               className="cursor-pointer text-xs font-semibold text-red-800 underline-offset-2 hover:underline"

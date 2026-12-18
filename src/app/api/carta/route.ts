@@ -6,7 +6,8 @@ import {
   MAX_CAMPO_CORTO_LENGTH,
   MAX_CARTA_LENGTH,
 } from "@/lib/santa-constants";
-import { guardarCarta, obtenerCartasRecientes } from "@/lib/store";
+import type { CartaGuardada } from "@/lib/carta-types";
+import { guardarCarta } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +19,6 @@ interface CuerpoCarta {
 
 function leerTexto(valor: unknown): string {
   return typeof valor === "string" ? valor.trim() : "";
-}
-
-export async function GET() {
-  return NextResponse.json(
-    { cartas: obtenerCartasRecientes() },
-    { status: 200 }
-  );
 }
 
 export async function POST(request: NextRequest) {
@@ -81,7 +75,22 @@ export async function POST(request: NextRequest) {
   }
 
   const respuesta = await generarRespuesta({ nombre, ciudad, carta });
-  const guardada = guardarCarta({ nombre, ciudad, carta, respuesta });
+  let guardada: CartaGuardada;
+  let persistida = true;
+  try {
+    guardada = await guardarCarta({ nombre, ciudad, carta, respuesta });
+  } catch (error) {
+    console.error("No se pudo guardar la carta en Firestore:", error);
+    persistida = false;
+    guardada = {
+      id: crypto.randomUUID(),
+      nombre,
+      ciudad,
+      carta,
+      respuesta,
+      creadaEn: new Date().toISOString(),
+    };
+  }
 
-  return NextResponse.json({ carta: guardada }, { status: 201 });
+  return NextResponse.json({ carta: guardada, persistida }, { status: 201 });
 }
